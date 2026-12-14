@@ -94,7 +94,8 @@ without injecting legacy batch metadata. It is one manually approved proposal
 for one to five independent adoption actions. Proposal detail exposes
 `media_replacement_readiness` (artifact expiry and receive availability only).
 Execution rebuilds the reviewed actions from current Toolkit evidence before
-requesting or consuming Core preflight. A changed source or reviewed reference
+requesting or consuming Core preflight, preserving the exact reference counting
+contract in the approved Toolkit input. A changed source or reviewed reference
 list/count, expired artifact or unavailable receive path stops execution before
 any action. A fresh review is required if evidence changes; there is no auto-retry.
 

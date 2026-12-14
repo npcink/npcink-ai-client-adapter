@@ -76,6 +76,7 @@ $proposal = array(
 						'artifact_id' => 'fixture',
 					),
 					'expected_content_reference_replacement_count' => 2,
+					'expected_content_reference_counting' => 'exact.v1',
 				),
 			),
 		),
