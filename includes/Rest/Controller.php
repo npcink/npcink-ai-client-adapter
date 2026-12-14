@@ -2315,8 +2315,9 @@ final class Controller {
 	 */
 	private function augment_proposal_status_response( string $proposal_id, array $proposal ): array {
 		$proposal_id = sanitize_text_field( '' !== $proposal_id ? $proposal_id : (string) ( $proposal['proposal_id'] ?? '' ) );
-		$readiness   = $this->media_optimization_readiness( $proposal );
-		$status      = $this->proposal_derived_execution_status( $proposal_id, $proposal, $readiness );
+		$replacement = $this->media_replacement_readiness( $proposal );
+		$readiness   = null === $replacement ? $this->media_optimization_readiness( $proposal ) : null;
+		$status      = $this->proposal_derived_execution_status( $proposal_id, $proposal, $replacement ?? $readiness );
 
 		$proposal['adapter_status']        = $status;
 		$proposal['execution_status']      = $status['execution_status'];
@@ -2332,6 +2333,10 @@ final class Controller {
 
 		if ( is_array( $readiness ) ) {
 			$proposal['media_optimization_readiness'] = $readiness;
+		}
+
+		if ( null !== $replacement ) {
+			$proposal['media_replacement_readiness'] = $replacement;
 		}
 
 		return $proposal;
@@ -2427,6 +2432,94 @@ final class Controller {
 		return true;
 	}
 
+	/** @param array<string,mixed> $proposal Stored Core proposal. */
+	private function is_media_replacement_plan( array $proposal ): bool {
+		return 'npcink-abilities-toolkit/build-media-replacement-plan' === ( $proposal['preview']['source']['plan_ability_id'] ?? null );
+	}
+
+	/**
+	 * Reports expiry for every reviewed image without fetching its bytes.
+	 *
+	 * @param array<string,mixed> $proposal Stored Core proposal.
+	 * @return array<string,mixed>|null
+	 */
+	private function media_replacement_readiness( array $proposal ): ?array {
+		if ( ! $this->is_media_replacement_plan( $proposal ) ) {
+			return null;
+		}
+		$actions = (array) ( $proposal['input']['write_actions'] ?? array() );
+		$rows    = array();
+		$ready   = ! empty( $actions ) && count( $actions ) <= 5;
+		foreach ( $actions as $action ) {
+			$input  = (array) ( $action['input'] ?? array() );
+			$expiry = $this->media_optimization_artifact_expiry_check( (array) ( $input['derivative_artifact'] ?? array() ) );
+			$ready  = $ready && true === $expiry['ready'];
+			$rows[] = array(
+				'attachment_id' => absint( $input['attachment_id'] ?? 0 ),
+				'expiry'        => $expiry,
+			);
+		}
+		$receive_available = function_exists( 'npcink_cloud_addon_receive_media_derivative_artifact' )
+			&& ( ! function_exists( 'npcink_cloud_addon_is_configured' ) || npcink_cloud_addon_is_configured() );
+		return array(
+			'ready'              => $ready && $receive_available,
+			'first_failed_check' => ! $ready ? 'media_replacement_artifact_not_ready' : ( ! $receive_available ? 'cloud_artifact_receive_unavailable' : '' ),
+			'items'              => $rows,
+		);
+	}
+
+	/**
+	 * Rebuilds the complete reviewed batch before consuming Core preflight.
+	 *
+	 * @param array<string,mixed> $proposal Stored proposal (never request input).
+	 * @return true|WP_Error
+	 */
+	private function recheck_media_replacement_plan( array $proposal ) {
+		$readiness = $this->media_replacement_readiness( $proposal );
+		if ( null === $readiness ) {
+			return true;
+		}
+		$error = new WP_Error( 'npcink_openclaw_adapter_media_replacement_review_changed', 'The reviewed media list is no longer ready; rebuild the preview before replacing files.', array( 'status' => 409 ) );
+		if ( ! $readiness['ready'] || ! function_exists( 'wp_get_ability' ) ) {
+			return $error;
+		}
+		$ability = wp_get_ability( 'npcink-abilities-toolkit/build-media-replacement-plan' );
+		if ( null === $ability ) {
+			return $error;
+		}
+		$reviewed = $proposal['input']['write_actions'];
+		$items    = array();
+		foreach ( $reviewed as $action ) {
+			if ( 'npcink-abilities-toolkit/adopt-cloud-media-derivative' !== ( $action['target_ability_id'] ?? null ) || ! empty( $action['depends_on'] ) ) {
+				return $error;
+			}
+			$items[] = array_intersect_key(
+				$action['input'],
+				array(
+					'attachment_id'       => true,
+					'derivative_artifact' => true,
+				)
+			);
+		}
+		$preview = $ability->execute( array( 'items' => $items ) );
+		if ( is_wp_error( $preview ) || ! is_array( $preview ) || true !== ( $preview['success'] ?? null ) ) {
+			return $error;
+		}
+		$fresh = $preview['data']['write_actions'] ?? null;
+		if ( ! is_array( $fresh ) || count( $reviewed ) !== count( $fresh ) ) {
+			return $error;
+		}
+		foreach ( $reviewed as $index => $action ) {
+			$current  = Contract_Metadata::sort_array_keys_recursive( $fresh[ $index ]['input'] ?? null );
+			$expected = Contract_Metadata::sort_array_keys_recursive( $action['input'] );
+			if ( $current !== $expected || ( $fresh[ $index ]['action_id'] ?? null ) !== $action['action_id']
+				|| ( $fresh[ $index ]['target_ability_id'] ?? null ) !== $action['target_ability_id'] ) {
+				return $error;
+			}
+		}
+		return true;
+	}
+
 	/**
 	 * Builds media optimization readiness checks without downloading artifacts.
 	 *
@@ -2512,6 +2605,9 @@ final class Controller {
 	private function proposal_is_media_optimization( array $proposal ): bool {
 		$preview = is_array( $proposal['preview'] ?? null ) ? $proposal['preview'] : array();
 		$source  = is_array( $preview['source'] ?? null ) ? $preview['source'] : array();
+		if ( $this->is_media_replacement_plan( $proposal ) ) {
+			return false;
+		}
 		if ( 'npcink-abilities-toolkit/build-media-optimization-plan' === (string) ( $source['plan_ability_id'] ?? '' ) ) {
 			return true;
 		}
@@ -3013,7 +3109,11 @@ final class Controller {
 			return $error;
 		}
 
-		$plan             = $this->normalize_plan_batch_metadata( $this->object_param( $request, 'plan' ) );
+		$plan = $this->object_param( $request, 'plan' );
+		// Core validates the replacement contract as-is; generic metadata would invalidate it.
+		if ( 'npcink-abilities-toolkit/build-media-replacement-plan' !== $plan_ability_id ) {
+			$plan = $this->normalize_plan_batch_metadata( $plan );
+		}
 		$valid_plan_input = $this->validate_plan_write_action_inputs( $plan );
 		if ( is_wp_error( $valid_plan_input ) ) {
 			$valid_plan_input = $this->error_with_operator_feedback( $valid_plan_input, $this->plan_handoff_operator_feedback( $valid_plan_input, $plan_ability_id ) );
@@ -3066,6 +3166,12 @@ final class Controller {
 		$relay_reads_derived   = false;
 		$relay_reference_skips = array();
 		if ( ! is_wp_error( $relay_proposal ) ) {
+			if ( 'approved' === ( $relay_proposal['status'] ?? null ) ) {
+				$media_review = $this->recheck_media_replacement_plan( $relay_proposal );
+				if ( is_wp_error( $media_review ) ) {
+					return $media_review;
+				}
+			}
 			$relay_actions = $this->normalize_execution_actions( $proposal_id, $relay_proposal );
 			if ( ! is_wp_error( $relay_actions ) ) {
 				$relay_verification_reads = $this->verification_reads_for_actions( $relay_actions, $relay_reference_skips );
@@ -4098,6 +4204,11 @@ final class Controller {
 		$actions = $this->normalize_execution_actions( $proposal_id, $proposal );
 		if ( is_wp_error( $actions ) ) {
 			return $actions;
+		}
+
+		$media_review = $this->recheck_media_replacement_plan( $proposal );
+		if ( is_wp_error( $media_review ) ) {
+			return $media_review;
 		}
 
 		$preflight        = $this->consume_cached_preflight_handoff( $proposal_id, $proposal );
@@ -5189,13 +5300,13 @@ final class Controller {
 	 * @return array<string,mixed>
 	 */
 	private function store_failed_execution_record( string $proposal_id, array $proposal, array $actions, array $results, array $preflight, string $correlation_id, string $adapter_request_id, WP_Error $error, ?array $failed_action = null ): array {
-		$approval_context                = is_array( $preflight['approval_context'] ?? null ) ? $preflight['approval_context'] : array();
-		$first_action                    = is_array( $actions[0] ?? null ) ? $actions[0] : array();
-		$failed_action                   = is_array( $failed_action ) ? $failed_action : $first_action;
-		$execution_summary               = $this->selected_batch_execution_summary( $actions, $results, $failed_action );
-		$execution_mode                  = count( $actions ) > 1 || 'batch_write_actions' === (string) ( $first_action['execution_mode'] ?? '' ) ? 'batch_write_actions' : 'single_post';
-		$target_ability_id               = sanitize_text_field( (string) ( $failed_action['ability_id'] ?? ( $first_action['ability_id'] ?? ( $proposal['ability_id'] ?? '' ) ) ) );
-		$record                          = array(
+		$approval_context  = is_array( $preflight['approval_context'] ?? null ) ? $preflight['approval_context'] : array();
+		$first_action      = is_array( $actions[0] ?? null ) ? $actions[0] : array();
+		$failed_action     = is_array( $failed_action ) ? $failed_action : $first_action;
+		$execution_summary = $this->selected_batch_execution_summary( $actions, $results, $failed_action );
+		$execution_mode    = count( $actions ) > 1 || 'batch_write_actions' === (string) ( $first_action['execution_mode'] ?? '' ) ? 'batch_write_actions' : 'single_post';
+		$target_ability_id = sanitize_text_field( (string) ( $failed_action['ability_id'] ?? ( $first_action['ability_id'] ?? ( $proposal['ability_id'] ?? '' ) ) ) );
+		$record            = array(
 			'status'                          => 'failed',
 			'proposal_id'                     => $proposal_id,
 			'ability_id'                      => $target_ability_id,
@@ -5237,6 +5348,9 @@ final class Controller {
 			'failed_at'                       => gmdate( 'c' ),
 			'executed_at'                     => gmdate( 'c' ),
 		);
+		if ( $this->is_media_replacement_plan( $proposal ) && ! empty( $results ) ) {
+			$record['verification'] = $this->compact_execution_verification( array( 'results' => $results ) );
+		}
 		$record['core_execution_record'] = $this->record_core_execution_result( $proposal_id, $record );
 
 		$records = $this->execution_records();

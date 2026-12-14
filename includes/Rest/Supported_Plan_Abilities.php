@@ -50,6 +50,7 @@ final class Supported_Plan_Abilities {
 			'npcink-abilities-toolkit/build-media-reference-repair-plan' => true,
 			'npcink-abilities-toolkit/build-media-settings-reference-repair-plan' => true,
 			'npcink-abilities-toolkit/build-media-optimization-plan' => true,
+			'npcink-abilities-toolkit/build-media-replacement-plan' => true,
 			'npcink-abilities-toolkit/build-media-adoption-enhancement-plan' => true,
 			'npcink-abilities-toolkit/build-media-rename-plan' => true,
 			'npcink-abilities-toolkit/build-flagged-media-removal-plan' => true,

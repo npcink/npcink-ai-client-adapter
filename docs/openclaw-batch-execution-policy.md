@@ -86,6 +86,25 @@ for the proposal. Adapter requires Core approval commit authorization,
 Only after that does Adapter execute the normalized write actions through
 WordPress Abilities API.
 
+## Reviewed WebP replacement plan
+
+When the matching Toolkit and Core contracts are installed, the existing
+`from-plan` route forwards `npcink-abilities-toolkit/build-media-replacement-plan`
+without injecting legacy batch metadata. It is one manually approved proposal
+for one to five independent adoption actions. Proposal detail exposes
+`media_replacement_readiness` (artifact expiry and receive availability only).
+Execution rebuilds the reviewed actions from current Toolkit evidence before
+requesting or consuming Core preflight. A changed source or reviewed reference
+list/count, expired artifact or unavailable receive path stops execution before
+any action. A fresh review is required if evidence changes; there is no auto-retry.
+
+The batch is not atomic: prior successful writes are not presented as failed or
+rolled back when a later item fails. For each successful adoption with verified
+backup evidence, persisted execution verification includes a `recovery_pointer`
+with `attachment_id` and `backup_id`. Use Toolkit's current backup evidence and
+its normal governed `restore-media-backup` action; a pointer alone cannot certify
+that a backup is still eligible. Recovery is a separate reviewed action.
+
 ## Execution Profile Registry
 
 Adapter keeps final write execution opt-in through local execution profiles.

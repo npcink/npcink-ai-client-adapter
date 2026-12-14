@@ -183,12 +183,26 @@ final class Execution_Records {
 			if ( empty( $verification ) ) {
 				continue;
 			}
-			$items[] = array(
+			$target = sanitize_text_field( (string) ( $result['target_ability_id'] ?? ( $result['ability_id'] ?? '' ) ) );
+			$item   = array(
 				'action_id'         => sanitize_key( (string) ( $result['action_id'] ?? '' ) ),
 				'action_index'      => absint( $result['action_index'] ?? 0 ),
-				'target_ability_id' => sanitize_text_field( (string) ( $result['target_ability_id'] ?? ( $result['ability_id'] ?? '' ) ) ),
+				'target_ability_id' => $target,
 				'verification'      => $this->sanitize_verification_summary( $verification ),
 			);
+			// A recovery pointer is not proof that the backup is still eligible to restore.
+			$attachment_id  = $ability_result['attachment_id'] ?? null;
+			$replacement_id = $ability_result['replacement_id'] ?? null;
+			if ( 'npcink-abilities-toolkit/adopt-cloud-media-derivative' === $target
+				&& true === ( $ability_result['replaced'] ?? null ) && true === ( $verification['backup_available'] ?? null )
+				&& is_int( $attachment_id ) && $attachment_id > 0 && is_string( $replacement_id )
+				&& 1 === preg_match( '/\Acloud_media_replace_[a-zA-Z0-9_-]{1,80}\z/', $replacement_id ) ) {
+				$item['recovery_pointer'] = array(
+					'attachment_id' => $attachment_id,
+					'backup_id'     => $replacement_id,
+				);
+			}
+			$items[] = $item;
 		}
 
 		if ( empty( $items ) ) {
