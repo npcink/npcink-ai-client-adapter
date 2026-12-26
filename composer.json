@@ -66,6 +66,7 @@
       "@test:verification-supplement",
       "@test:media-replacement-plan",
       "@php tests/setting-handoff.php",
+      "@php tests/receipt-recovery.php",
       "@php tests/setting-ajax.php",
       "@test:provider-log-correlation",
       "@test:ai-review-gate",

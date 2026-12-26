@@ -31,7 +31,7 @@ or write page blocks by itself.
 - Cloud crop recipe:
   `openclaw_recipes.ai_image_ratio_crop_media_adoption`
 - Image adoption plan ability:
-  `npcink-toolbox/build-image-candidate-adoption-plan`
+  `npcink-abilities-toolkit/build-image-candidate-adoption-plan`
 - Media adoption enhancement ability:
   `npcink-abilities-toolkit/build-media-adoption-enhancement-plan`
 - Page pattern plan ability:
@@ -69,7 +69,7 @@ Final WordPress writes stay split across Core-approved proposals:
 6. Use `openclaw_recipes.ai_image_ratio_crop_media_adoption` to crop the
    selected candidate to the target slot ratio, normally `16:9`, and convert to
    the preferred delivery format, normally `webp`.
-7. Run `npcink-toolbox/build-image-candidate-adoption-plan` or
+7. Run `npcink-abilities-toolkit/build-image-candidate-adoption-plan` or
    `npcink-abilities-toolkit/build-media-adoption-enhancement-plan` against the
    cropped candidate.
 8. Forward the returned `image_candidate_adoption_plan` or

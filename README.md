@@ -719,7 +719,7 @@ Plan-to-proposal flow:
 	   `npcink-toolbox/build-article-write-plan`, or
 	   `npcink-toolbox/build-article-batch-write-plan`, or
 	   `npcink-toolbox/build-article-media-batch-write-plan`, or
-	   `npcink-toolbox/build-image-candidate-adoption-plan`, or
+	   `npcink-abilities-toolkit/build-image-candidate-adoption-plan`, or
 	   `npcink-toolbox/build-site-knowledge-review-plan`.
 2. The adapter preserves plan fields including `batch_id`, `issue_types`,
    `post_ids`, `attachment_ids`, `write_actions`, `preview`, `risk`,
@@ -811,7 +811,7 @@ Plan-to-proposal flow:
 	   [OpenClaw Article Block Plan Recipe](docs/recipes/openclaw-article-block-plan-recipe.md)
 	   and [OpenClaw Gutenberg Visual Acceptance](docs/openclaw-gutenberg-visual-acceptance.md).
 	   For adopting one reviewed `image_candidate.v1` into the media library,
-	   call `npcink-toolbox/build-image-candidate-adoption-plan`; Core
+	   call `npcink-abilities-toolkit/build-image-candidate-adoption-plan`; Core
 	   creates one batch proposal and Adapter later executes only approved
 	   `npcink-abilities-toolkit/upload-media-from-url`, `npcink-abilities-toolkit/update-media-details`, and
 	   optional `npcink-abilities-toolkit/set-post-featured-image` actions. The
