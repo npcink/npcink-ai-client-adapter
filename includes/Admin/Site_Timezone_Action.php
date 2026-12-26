@@ -7,7 +7,6 @@
 
 namespace Npcink\OpenClawAdapter\Admin;
 
-use Npcink\OpenClawAdapter\Rest\Controller;
 use Npcink_Abilities_Toolkit\Support\Site_Settings;
 
 defined( 'ABSPATH' ) || exit;
@@ -38,7 +37,7 @@ final class Site_Timezone_Action {
 			wp_send_json_error( array( 'message' => __( 'The site time zone changed. Review its current value before applying.', 'npcink-ai-client-adapter' ) ), 409 );
 		}
 
-		$created  = self::request(
+		$created     = Setting_Handoff::request(
 			'/proposals',
 			array(
 				'ability_id' => self::ABILITY,
@@ -50,11 +49,20 @@ final class Site_Timezone_Action {
 				),
 			)
 		);
-		$id       = (string) ( $created['proposal_id'] ?? '' );
-		$executed = '' !== $id ? self::request( '/proposals/' . rawurlencode( $id ) . '/approve-and-execute', array() ) : null;
-		$actual   = wp_timezone_string();
-		if ( null === $executed || $target !== $actual ) {
-			wp_send_json_error( array( 'message' => __( 'The change could not be verified. Check the current setting and review record.', 'npcink-ai-client-adapter' ) ), 409 );
+		$id          = (string) ( $created['proposal_id'] ?? '' );
+		$executed    = '' !== $id ? Setting_Handoff::request( '/proposals/' . rawurlencode( $id ) . '/approve-and-execute', array() ) : null;
+		$actual      = wp_timezone_string();
+		$receipt_ok  = Setting_Handoff::confirmed( $executed, $id, self::ABILITY );
+		$readback_ok = $target === $actual;
+		if ( ! $receipt_ok || ! $readback_ok ) {
+			wp_send_json_error(
+				array(
+					'message'           => __( 'The change could not be verified. Check the current setting and review record.', 'npcink-ai-client-adapter' ),
+					'readback_matches'  => $readback_ok,
+					'receipt_confirmed' => $receipt_ok,
+				),
+				409
+			);
 		}
 
 		wp_send_json_success(
@@ -69,17 +77,5 @@ final class Site_Timezone_Action {
 	private static function input( string $key ): string {
 		$value = filter_input( INPUT_POST, $key );
 		return is_string( $value ) && strlen( $value ) <= 64 ? $value : '';
-	}
-
-	/**
-	 * @param array<string,mixed> $data Request body.
-	 * @return array<string,mixed>|null Successful route result.
-	 */
-	private static function request( string $path, array $data ): ?array {
-		$request = new \WP_REST_Request( 'POST', '/' . Controller::NAMESPACE . $path );
-		$request->set_body_params( $data );
-		$result = rest_do_request( $request );
-		$body   = $result->get_data();
-		return $result->get_status() < 300 && is_array( $body ) ? $body : null;
 	}
 }

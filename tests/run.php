@@ -637,7 +637,6 @@ foreach (
 		'npcink-abilities-toolkit/build-article-optimization-apply-plan',
 		'npcink-abilities-toolkit/build-pattern-page-plan',
 		'npcink-toolbox/build-site-knowledge-review-plan',
-		'npcink-toolbox/build-nightly-inspection-review-plan',
 	) as $required_plan_ability
 ) {
 	maa_adapter_assert( false !== strpos( $supported_plan_abilities, $required_plan_ability ), 'Supported plan ability contains required ability: ' . $required_plan_ability );
@@ -1274,7 +1273,6 @@ foreach (
 			'npcink-toolbox/build-article-media-batch-write-plan',
 			'npcink-toolbox/build-image-candidate-adoption-plan',
 			'npcink-toolbox/build-site-knowledge-review-plan',
-			'npcink-toolbox/build-nightly-inspection-review-plan',
 				'article_batch_draft_plan',
 				'article_block_plan',
 				'pattern_page_with_visual_asset_plan',
@@ -2071,7 +2069,6 @@ foreach (
 			'npcink-toolbox/build-article-media-batch-write-plan',
 			'npcink-toolbox/build-image-candidate-adoption-plan',
 			'npcink-toolbox/build-site-knowledge-review-plan',
-			'npcink-toolbox/build-nightly-inspection-review-plan',
 			'npcink-toolbox/build-ai-article-writing-pack',
 			'Adapter does not expose direct-read shortcut routes',
 						'docs/recipes/openclaw-block-theme-site-builder-recipe.md',

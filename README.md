@@ -720,8 +720,7 @@ Plan-to-proposal flow:
 	   `npcink-toolbox/build-article-batch-write-plan`, or
 	   `npcink-toolbox/build-article-media-batch-write-plan`, or
 	   `npcink-toolbox/build-image-candidate-adoption-plan`, or
-	   `npcink-toolbox/build-site-knowledge-review-plan`, or
-	   `npcink-toolbox/build-nightly-inspection-review-plan`.
+	   `npcink-toolbox/build-site-knowledge-review-plan`.
 2. The adapter preserves plan fields including `batch_id`, `issue_types`,
    `post_ids`, `attachment_ids`, `write_actions`, `preview`, `risk`,
    `requires_approval`, `commit_execution`, `dry_run`, `manual_review`,
@@ -851,11 +850,6 @@ Plan-to-proposal flow:
 	   blocked review proposal that still requires human `title` and `content`
 	   input. Adapter must not approve, preflight, execute, or write WordPress
 	   content from this handoff.
-	   For Nightly Inspection Morning Brief review, call
-	   `npcink-toolbox/build-nightly-inspection-review-plan`; Core creates a
-	   blocked review proposal from selected review evidence only. Adapter must
-	   not approve, preflight, execute, or write WordPress content from this
-	   handoff.
 
 Proposal-required write flow:
 

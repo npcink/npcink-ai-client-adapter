@@ -5415,10 +5415,18 @@ final class Controller {
 		$data = $response->get_data();
 		$data = is_array( $data ) ? $data : array();
 
+		if ( ( $data['proposal_id'] ?? null ) !== $proposal_id || ( $data['status'] ?? null ) !== ( 'succeeded' === $status ? 'executed' : 'execution_failed' ) ) {
+			return array(
+				'recorded'   => false,
+				'status'     => 'failed',
+				'error_code' => 'invalid_core_execution_receipt',
+			);
+		}
+
 		return array(
 			'recorded'         => true,
 			'status'           => sanitize_key( (string) ( $data['status'] ?? '' ) ),
-			'proposal_id'      => sanitize_text_field( (string) ( $data['proposal_id'] ?? $proposal_id ) ),
+			'proposal_id'      => sanitize_text_field( $proposal_id ),
 			'ability_id'       => sanitize_text_field( (string) ( $data['ability_id'] ?? '' ) ),
 			'updated_at'       => sanitize_text_field( (string) ( $data['updated_at'] ?? '' ) ),
 			'commit_execution' => false,

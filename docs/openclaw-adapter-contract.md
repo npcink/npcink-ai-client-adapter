@@ -238,7 +238,6 @@ direct reads:
 - `npcink-toolbox/build-article-media-batch-write-plan`
 - `npcink-toolbox/build-image-candidate-adoption-plan`
 - `npcink-toolbox/build-site-knowledge-review-plan`
-- `npcink-toolbox/build-nightly-inspection-review-plan`
 
 OpenClaw may also use direct read execution for media format inspection:
 
@@ -1408,3 +1407,13 @@ existing records or permissions. Use manual Site Check. Reopen only for a new
 approved producer. Check both settings, missing/conflicting receipts and stale
 plan refusal with offline tests, static analysis, standards and cross-repo gates;
 no deployment or DB change. Revert scoped changes to baseline for rollback.
+
+Setting and timezone AJAX success requires both a matching local readback and
+a single successful execution with a matching recorded `executed` Core receipt.
+HTTP 409 means unverified, not necessarily unchanged. Do not retry the write.
+The ordinary proposal path and the external execution response remain unchanged.
+Post-execution 409 responses expose `readback_matches` and `receipt_confirmed`
+separately. A successful upstream HTTP code alone is not a recorded result:
+missing/wrong proposal ID or inconsistent terminal status returns
+`recorded=false` with `invalid_core_execution_receipt` rather than filling
+in an assumed ID. No authorization material is returned by AJAX.
