@@ -14,7 +14,7 @@ compose this recipe with `pattern_page_plan` as described in
 ## Contract
 
 - Candidate contract: `image_candidate.v1`
-- Plan ability: `npcink-toolbox/build-image-candidate-adoption-plan`
+- Plan ability: `npcink-abilities-toolkit/build-image-candidate-adoption-plan`
 - Plan artifact: `image_candidate_adoption_plan`
 - Handoff route: `POST /wp-json/npcink-openclaw-adapter/v1/proposals/from-plan`
 - Status route: `GET /wp-json/npcink-openclaw-adapter/v1/proposals/{proposal_id}`
@@ -32,7 +32,7 @@ compose this recipe with `pattern_page_plan` as described in
    source that returns `image_candidate.v1`.
 2. Let the operator select one candidate and review license, attribution,
    prompt/model provenance, and warnings.
-3. Run `npcink-toolbox/build-image-candidate-adoption-plan` through
+3. Run `npcink-abilities-toolkit/build-image-candidate-adoption-plan` through
    `POST /run-read-ability`.
 4. Forward the returned `image_candidate_adoption_plan` to Core through
    `POST /wp-json/npcink-openclaw-adapter/v1/proposals/from-plan`.

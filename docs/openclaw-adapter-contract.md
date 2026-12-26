@@ -236,9 +236,8 @@ direct reads:
 - `npcink-toolbox/build-article-write-plan`
 - `npcink-toolbox/build-article-batch-write-plan`
 - `npcink-toolbox/build-article-media-batch-write-plan`
-- `npcink-toolbox/build-image-candidate-adoption-plan`
+- `npcink-abilities-toolkit/build-image-candidate-adoption-plan`
 - `npcink-toolbox/build-site-knowledge-review-plan`
-- `npcink-toolbox/build-nightly-inspection-review-plan`
 
 OpenClaw may also use direct read execution for media format inspection:
 
@@ -273,7 +272,7 @@ Adapter profile such as `npcink-abilities-toolkit/create-draft`,
 commit-preflight before Adapter execution.
 
 For Toolbox image candidate adoption,
-`npcink-toolbox/build-image-candidate-adoption-plan` returns a reviewed
+`npcink-abilities-toolkit/build-image-candidate-adoption-plan` returns a reviewed
 `image_candidate_adoption_plan` from one normalized `image_candidate.v1`
 candidate. Adapter may forward that plan to Core only as a batch proposal
 handoff; each executable action must still target an explicit Adapter profile
@@ -525,7 +524,7 @@ feature claims into the Pattern page plan.
 The image candidate adoption plan recipe is documented in `docs/recipes/openclaw-image-candidate-adoption-plan-recipe.md` for reviewed adoption of one image candidate into the media library:
 
 - entrypoint ability:
-  `npcink-toolbox/build-image-candidate-adoption-plan`
+  `npcink-abilities-toolkit/build-image-candidate-adoption-plan`
 - candidate contract: `image_candidate.v1`
 - plan handoff route: `POST /proposals/from-plan`
 - status route: `GET /proposals/{proposal_id}`
@@ -551,7 +550,7 @@ The pattern page with visual asset recipe is documented in `docs/recipes/opencla
    matches the page visual brief;
 3. crop and convert the selected candidate through the Cloud media derivative
    path before adoption;
-4. use `npcink-toolbox/build-image-candidate-adoption-plan` or
+4. use `npcink-abilities-toolkit/build-image-candidate-adoption-plan` or
    `npcink-abilities-toolkit/build-media-adoption-enhancement-plan` to ask Core
    for media adoption;
 5. pass the approved local WordPress media URL into
@@ -1394,3 +1393,64 @@ Adapter behavior notes:
   configured, the adapter dependency-contract check retries through the
   app-token dispatcher, so external consumers get dependency contracts when
   their token carries the scope.
+
+### Governance receipt and retirement decision (2026-12-26)
+
+Baseline `4204370`. Scope: setting AJAX receipt reporting and stale plan
+admission. Site_Setting_Action and Site_Timezone_Action currently treat 2xx
+plus readback as sufficient even if execution_record.core_execution_record
+reports failure. Require matching Core execution evidence as well, without
+another approval, lookup or write. Preserve site, nonce and value checks.
+Toolbox ADR-023 retired the Morning Brief planner; remove its unused
+Supported_Plan_Abilities entry and dedicated assertions, not general from-plan,
+existing records or permissions. Use manual Site Check. Reopen only for a new
+approved producer. Check both settings, missing/conflicting receipts and stale
+plan refusal with offline tests, static analysis, standards and cross-repo gates;
+no deployment or DB change. Revert scoped changes to baseline for rollback.
+
+Setting and timezone AJAX success requires both a matching local readback and
+a single successful execution with a matching recorded `executed` Core receipt.
+HTTP 409 means unverified, not necessarily unchanged. Do not retry the write.
+The ordinary proposal path and the external execution response remain unchanged.
+Post-execution 409 responses expose `readback_matches` and `receipt_confirmed`
+separately. A successful upstream HTTP code alone is not a recorded result:
+missing/wrong proposal ID or inconsistent terminal status returns
+`recorded=false` with `invalid_core_execution_receipt` rather than filling
+in an assumed ID. No authorization material is returned by AJAX.
+
+### 2026-12-26 — plan identity and receipt checks (before implementation)
+
+Baseline `547eb11`: Controller::create_proposals_from_plan rejects the real
+image-candidate adoption planner before Core dispatch. Supported_Plan_Abilities
+and recipes name the Toolbox namespace, but Toolkit `3844c89` registers and
+emits `npcink-abilities-toolkit/build-image-candidate-adoption-plan`, Toolbox
+`07dcb14f` delegates to it and Core `27c850d` validates that exact ID. Replace
+the unsupported mapping, without an alias. Retain all action validation,
+review and write restrictions. Verify both namespaces and the full plan set;
+revisit only with evidence of a separate registered producer. Revert the
+mapping commit for rollback, never delete proposals or replay writes.
+
+For ambiguous execution acknowledgments, check Core evidence under existing
+read permission only; never retry the execution or receipt POST. Check both
+terminal outcomes, loss, lookup failure and conflicting bindings. Revert
+Adapter before Core if necessary; existing unconfirmed records stay unconfirmed.
+
+### Receipt reconciliation (2026-12-26)
+
+The corrected adoption ID above is the only supported namespace for this
+planner. The earlier unconfirmed-response rule now has a read-only check:
+normal receipt success requires matching proposal, proposal ability and
+terminal status. On a malformed success or upstream 5xx, Adapter makes at
+most one GET to Core's same `record-execution` path, using the same identity
+and requiring `proposals:read`. No immediate retry on a 4xx. Only explicit
+`recorded=true` plus matching outcome, correlation, approved input hash and
+Adapter request ID can confirm recovery. A recorded failure remains a failure.
+
+Detail reads recheck missing, malformed or unconfirmed receipts and receipts
+that disagree with the current Core proposal, without updating the stored attempt. `execution_status` reports local execution; while the
+receipt remains unconfirmed, `effective_status=execution_unknown`,
+`non_executable_reason=receipt_unconfirmed`. Nested `core_execution_record`
+distinguishes `query_failed` from `missing_late`, `awaiting_receipt`,
+`not_issued`, `inconsistent` and recovered `recorded`. This neither resends
+the POST nor grants execution. If the local attempt itself was lost, inspect
+Core and the external side effect; never infer a successful write from absence.

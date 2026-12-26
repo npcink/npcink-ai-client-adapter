@@ -7,7 +7,6 @@
 
 namespace Npcink\OpenClawAdapter\Admin;
 
-use Npcink\OpenClawAdapter\Rest\Controller;
 use Npcink_Abilities_Toolkit\Support\Site_Settings;
 
 defined( 'ABSPATH' ) || exit;
@@ -44,7 +43,7 @@ final class Site_Setting_Action {
 			wp_send_json_error( array(), 409 );
 		}
 		$input['value'] = $review['after'];
-		$created        = self::request(
+		$created        = Setting_Handoff::request(
 			'/proposals',
 			array(
 				'ability_id' => Site_Settings::ABILITY,
@@ -54,10 +53,19 @@ final class Site_Setting_Action {
 			)
 		);
 		$id             = (string) ( $created['proposal_id'] ?? '' );
-		$executed       = '' !== $id ? self::request( '/proposals/' . rawurlencode( $id ) . '/approve-and-execute', array() ) : null;
+		$executed       = '' !== $id ? Setting_Handoff::request( '/proposals/' . rawurlencode( $id ) . '/approve-and-execute', array() ) : null;
 		$current        = Site_Settings::current( $review['setting'] );
-		if ( null === $executed || $review['after'] !== $current ) {
-			wp_send_json_error( array(), 409 );
+		$receipt_ok     = Setting_Handoff::confirmed( $executed, $id, Site_Settings::ABILITY );
+		$readback_ok    = $review['after'] === $current;
+		if ( ! $receipt_ok || ! $readback_ok ) {
+			wp_send_json_error(
+				array(
+					'message'           => __( 'The change could not be verified. Check the current setting and review record.', 'npcink-ai-client-adapter' ),
+					'readback_matches'  => $readback_ok,
+					'receipt_confirmed' => $receipt_ok,
+				),
+				409
+			);
 		}
 		wp_send_json_success(
 			array(
@@ -65,17 +73,5 @@ final class Site_Setting_Action {
 				'value'   => $review['after'],
 			)
 		);
-	}
-
-	/**
-	 * @param array<string,mixed> $data Request body.
-	 * @return array<string,mixed>|null Successful route result.
-	 */
-	private static function request( string $path, array $data ): ?array {
-		$request = new \WP_REST_Request( 'POST', '/' . Controller::NAMESPACE . $path );
-		$request->set_body_params( $data );
-		$result = rest_do_request( $request );
-		$body   = $result->get_data();
-		return $result->get_status() < 300 && is_array( $body ) ? $body : null;
 	}
 }

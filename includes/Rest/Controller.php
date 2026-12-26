@@ -2354,8 +2354,21 @@ final class Controller {
 		$core_status      = sanitize_key( (string) ( $proposal['status'] ?? '' ) );
 		$execution_record = $this->execution_record_for_proposal( $proposal_id );
 		$public_record    = is_array( $execution_record ) ? $this->public_execution_record( $execution_record ) : null;
-		$cached_handoff   = $this->cached_preflight_handoff_for_status( $proposal_id, $proposal );
-		$audit_preflight  = $this->latest_preflight_audit_event( $proposal );
+		if ( is_array( $execution_record ) && is_array( $public_record ) && in_array( $execution_record['status'] ?? '', array( 'succeeded', 'failed' ), true ) ) {
+			$receipt = $public_record['core_execution_record'];
+			if ( ! is_array( $receipt ) || true !== ( $receipt['recorded'] ?? null )
+				|| ! $this->matches_core_outcome( $receipt, $proposal_id, $execution_record )
+				|| ! $this->matches_core_outcome( $proposal, $proposal_id, $execution_record ) ) {
+				$failure                                = is_array( $receipt ) && false === ( $receipt['recorded'] ?? null ) ? $receipt : array(
+					'recorded'   => false,
+					'status'     => 'failed',
+					'error_code' => 'invalid_core_execution_receipt',
+				);
+				$public_record['core_execution_record'] = $this->lookup_core_receipt( $proposal_id, $execution_record, $failure );
+			}
+		}
+		$cached_handoff  = $this->cached_preflight_handoff_for_status( $proposal_id, $proposal );
+		$audit_preflight = $this->latest_preflight_audit_event( $proposal );
 
 		$execution_status = 'not_started';
 		if ( is_array( $execution_record ) ) {
@@ -2393,6 +2406,11 @@ final class Controller {
 		} elseif ( false === $this->proposal_preview_marks_executable( $proposal ) ) {
 			$executable            = false;
 			$non_executable_reason = 'proposal_preview_not_ready';
+		}
+
+		if ( false === ( $public_record['core_execution_record']['recorded'] ?? null ) && in_array( $execution_status, array( 'succeeded', 'failed' ), true ) ) {
+			$effective_status      = 'execution_unknown';
+			$non_executable_reason = 'receipt_unconfirmed';
 		}
 
 		return array(
@@ -5401,24 +5419,92 @@ final class Controller {
 
 		if ( is_wp_error( $response ) ) {
 			$error_data = $response->get_error_data();
-			$error_data = is_array( $error_data ) ? $error_data : array();
-
-			return array(
+			$failure    = array(
 				'recorded'       => false,
 				'status'         => 'failed',
 				'error_code'     => sanitize_key( $response->get_error_code() ),
 				'status_code'    => absint( $error_data['status'] ?? 0 ),
 				'upstream_route' => sanitize_text_field( (string) ( $error_data['upstream_route'] ?? '' ) ),
 			);
+			if ( $failure['status_code'] >= 400 && $failure['status_code'] < 500 ) {
+				return $failure;
+			}
+			return $this->lookup_core_receipt( $proposal_id, $record, $failure );
 		}
 
 		$data = $response->get_data();
-		$data = is_array( $data ) ? $data : array();
+		if ( ! is_array( $data ) || ! $this->matches_core_outcome( $data, $proposal_id, $record ) ) {
+			return $this->lookup_core_receipt(
+				$proposal_id,
+				$record,
+				array(
+					'recorded'   => false,
+					'status'     => 'failed',
+					'error_code' => 'invalid_core_execution_receipt',
+				)
+			);
+		}
+		return $this->confirmed_core_receipt( $proposal_id, $data );
+	}
 
+	/**
+	 * Checks the proposal ability (not a batch member) and terminal outcome.
+	 *
+	 * @param array<string,mixed> $data Core response.
+	 * @param string              $proposal_id Proposal id.
+	 * @param array<string,mixed> $record Adapter execution record.
+	 * @return bool
+	 */
+	private function matches_core_outcome( array $data, string $proposal_id, array $record ): bool {
+		return ( $data['proposal_id'] ?? null ) === $proposal_id
+			&& ! empty( $record['proposal_ability_id'] )
+			&& ( $data['ability_id'] ?? null ) === $record['proposal_ability_id']
+			&& ( $data['status'] ?? null ) === ( 'succeeded' === $record['status'] ? 'executed' : 'execution_failed' );
+	}
+
+	/**
+	 * One read only. Never resend a receipt or execute from a status check.
+	 *
+	 * @param string              $proposal_id Proposal id.
+	 * @param array<string,mixed> $record Adapter execution record.
+	 * @param array<string,mixed> $failure Original unconfirmed receipt.
+	 * @return array<string,mixed>
+	 */
+	private function lookup_core_receipt( string $proposal_id, array $record, array $failure ): array {
+		$response               = $this->dispatch_upstream( 'GET', '/npcink-governance-core/v1/proposals/' . rawurlencode( $proposal_id ) . '/record-execution' );
+		$data                   = is_wp_error( $response ) ? null : $response->get_data();
+		$failure['observation'] = 'query_failed';
+		if ( ! is_array( $data ) || ( $data['proposal_id'] ?? null ) !== $proposal_id || ( $data['ability_id'] ?? null ) !== ( $record['proposal_ability_id'] ?? '' ) ) {
+			return $failure;
+		}
+		if ( false === ( $data['recorded'] ?? null ) && in_array( $data['observation'] ?? null, array( 'not_issued', 'awaiting_receipt', 'missing_late', 'inconsistent' ), true ) ) {
+			$failure['observation'] = $data['observation'];
+			return $failure;
+		}
+		$failure['observation'] = 'inconsistent';
+		if ( true !== ( $data['recorded'] ?? null ) || 'recorded' !== ( $data['observation'] ?? null ) || ! $this->matches_core_outcome( $data, $proposal_id, $record ) ) {
+			return $failure;
+		}
+		foreach ( array( 'correlation_id', 'approved_input_hash', 'adapter_request_id' ) as $key ) {
+			if ( ! is_string( $record[ $key ] ?? null ) || '' === $record[ $key ] || ( $data[ $key ] ?? null ) !== $record[ $key ] ) {
+				return $failure;
+			}
+		}
+		return $this->confirmed_core_receipt( $proposal_id, $data ) + array( 'observation' => 'recorded' );
+	}
+
+	/**
+	 * Projects only public receipt fields.
+	 *
+	 * @param string              $proposal_id Proposal id.
+	 * @param array<string,mixed> $data Core response.
+	 * @return array<string,mixed>
+	 */
+	private function confirmed_core_receipt( string $proposal_id, array $data ): array {
 		return array(
 			'recorded'         => true,
 			'status'           => sanitize_key( (string) ( $data['status'] ?? '' ) ),
-			'proposal_id'      => sanitize_text_field( (string) ( $data['proposal_id'] ?? $proposal_id ) ),
+			'proposal_id'      => sanitize_text_field( $proposal_id ),
 			'ability_id'       => sanitize_text_field( (string) ( $data['ability_id'] ?? '' ) ),
 			'updated_at'       => sanitize_text_field( (string) ( $data['updated_at'] ?? '' ) ),
 			'commit_execution' => false,

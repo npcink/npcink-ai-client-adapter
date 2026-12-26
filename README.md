@@ -719,9 +719,8 @@ Plan-to-proposal flow:
 	   `npcink-toolbox/build-article-write-plan`, or
 	   `npcink-toolbox/build-article-batch-write-plan`, or
 	   `npcink-toolbox/build-article-media-batch-write-plan`, or
-	   `npcink-toolbox/build-image-candidate-adoption-plan`, or
-	   `npcink-toolbox/build-site-knowledge-review-plan`, or
-	   `npcink-toolbox/build-nightly-inspection-review-plan`.
+	   `npcink-abilities-toolkit/build-image-candidate-adoption-plan`, or
+	   `npcink-toolbox/build-site-knowledge-review-plan`.
 2. The adapter preserves plan fields including `batch_id`, `issue_types`,
    `post_ids`, `attachment_ids`, `write_actions`, `preview`, `risk`,
    `requires_approval`, `commit_execution`, `dry_run`, `manual_review`,
@@ -812,7 +811,7 @@ Plan-to-proposal flow:
 	   [OpenClaw Article Block Plan Recipe](docs/recipes/openclaw-article-block-plan-recipe.md)
 	   and [OpenClaw Gutenberg Visual Acceptance](docs/openclaw-gutenberg-visual-acceptance.md).
 	   For adopting one reviewed `image_candidate.v1` into the media library,
-	   call `npcink-toolbox/build-image-candidate-adoption-plan`; Core
+	   call `npcink-abilities-toolkit/build-image-candidate-adoption-plan`; Core
 	   creates one batch proposal and Adapter later executes only approved
 	   `npcink-abilities-toolkit/upload-media-from-url`, `npcink-abilities-toolkit/update-media-details`, and
 	   optional `npcink-abilities-toolkit/set-post-featured-image` actions. The
@@ -851,11 +850,6 @@ Plan-to-proposal flow:
 	   blocked review proposal that still requires human `title` and `content`
 	   input. Adapter must not approve, preflight, execute, or write WordPress
 	   content from this handoff.
-	   For Nightly Inspection Morning Brief review, call
-	   `npcink-toolbox/build-nightly-inspection-review-plan`; Core creates a
-	   blocked review proposal from selected review evidence only. Adapter must
-	   not approve, preflight, execute, or write WordPress content from this
-	   handoff.
 
 Proposal-required write flow:
 
