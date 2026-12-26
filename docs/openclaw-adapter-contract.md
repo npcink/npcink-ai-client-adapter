@@ -1417,3 +1417,20 @@ separately. A successful upstream HTTP code alone is not a recorded result:
 missing/wrong proposal ID or inconsistent terminal status returns
 `recorded=false` with `invalid_core_execution_receipt` rather than filling
 in an assumed ID. No authorization material is returned by AJAX.
+
+### 2026-12-26 — plan identity and receipt checks (before implementation)
+
+Baseline `547eb11`: Controller::create_proposals_from_plan rejects the real
+image-candidate adoption planner before Core dispatch. Supported_Plan_Abilities
+and recipes name the Toolbox namespace, but Toolkit `3844c89` registers and
+emits `npcink-abilities-toolkit/build-image-candidate-adoption-plan`, Toolbox
+`07dcb14f` delegates to it and Core `27c850d` validates that exact ID. Replace
+the unsupported mapping, without an alias. Retain all action validation,
+review and write restrictions. Verify both namespaces and the full plan set;
+revisit only with evidence of a separate registered producer. Revert the
+mapping commit for rollback, never delete proposals or replay writes.
+
+For ambiguous execution acknowledgments, check Core evidence under existing
+read permission only; never retry the execution or receipt POST. Check both
+terminal outcomes, loss, lookup failure and conflicting bindings. Revert
+Adapter before Core if necessary; existing unconfirmed records stay unconfirmed.
