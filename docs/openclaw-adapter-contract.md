@@ -1394,3 +1394,17 @@ Adapter behavior notes:
   configured, the adapter dependency-contract check retries through the
   app-token dispatcher, so external consumers get dependency contracts when
   their token carries the scope.
+
+### Governance receipt and retirement decision (2026-12-26)
+
+Baseline `4204370`. Scope: setting AJAX receipt reporting and stale plan
+admission. Site_Setting_Action and Site_Timezone_Action currently treat 2xx
+plus readback as sufficient even if execution_record.core_execution_record
+reports failure. Require matching Core execution evidence as well, without
+another approval, lookup or write. Preserve site, nonce and value checks.
+Toolbox ADR-023 retired the Morning Brief planner; remove its unused
+Supported_Plan_Abilities entry and dedicated assertions, not general from-plan,
+existing records or permissions. Use manual Site Check. Reopen only for a new
+approved producer. Check both settings, missing/conflicting receipts and stale
+plan refusal with offline tests, static analysis, standards and cross-repo gates;
+no deployment or DB change. Revert scoped changes to baseline for rollback.
