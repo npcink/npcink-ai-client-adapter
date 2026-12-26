@@ -1446,8 +1446,8 @@ and requiring `proposals:read`. No immediate retry on a 4xx. Only explicit
 `recorded=true` plus matching outcome, correlation, approved input hash and
 Adapter request ID can confirm recovery. A recorded failure remains a failure.
 
-Detail reads can recheck unconfirmed local terminal records without updating
-the stored attempt. `execution_status` reports local execution; while the
+Detail reads recheck missing, malformed or unconfirmed receipts and receipts
+that disagree with the current Core proposal, without updating the stored attempt. `execution_status` reports local execution; while the
 receipt remains unconfirmed, `effective_status=execution_unknown`,
 `non_executable_reason=receipt_unconfirmed`. Nested `core_execution_record`
 distinguishes `query_failed` from `missing_late`, `awaiting_receipt`,

@@ -2354,8 +2354,18 @@ final class Controller {
 		$core_status      = sanitize_key( (string) ( $proposal['status'] ?? '' ) );
 		$execution_record = $this->execution_record_for_proposal( $proposal_id );
 		$public_record    = is_array( $execution_record ) ? $this->public_execution_record( $execution_record ) : null;
-		if ( is_array( $execution_record ) && is_array( $public_record ) && false === ( $execution_record['core_execution_record']['recorded'] ?? null ) && in_array( $execution_record['status'] ?? '', array( 'succeeded', 'failed' ), true ) ) {
-			$public_record['core_execution_record'] = $this->lookup_core_receipt( $proposal_id, $execution_record, $execution_record['core_execution_record'] );
+		if ( is_array( $execution_record ) && is_array( $public_record ) && in_array( $execution_record['status'] ?? '', array( 'succeeded', 'failed' ), true ) ) {
+			$receipt = $public_record['core_execution_record'];
+			if ( ! is_array( $receipt ) || true !== ( $receipt['recorded'] ?? null )
+				|| ! $this->matches_core_outcome( $receipt, $proposal_id, $execution_record )
+				|| ! $this->matches_core_outcome( $proposal, $proposal_id, $execution_record ) ) {
+				$failure                                = is_array( $receipt ) && false === ( $receipt['recorded'] ?? null ) ? $receipt : array(
+					'recorded'   => false,
+					'status'     => 'failed',
+					'error_code' => 'invalid_core_execution_receipt',
+				);
+				$public_record['core_execution_record'] = $this->lookup_core_receipt( $proposal_id, $execution_record, $failure );
+			}
 		}
 		$cached_handoff  = $this->cached_preflight_handoff_for_status( $proposal_id, $proposal );
 		$audit_preflight = $this->latest_preflight_audit_event( $proposal );

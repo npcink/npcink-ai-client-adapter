@@ -113,3 +113,20 @@ foreach ( array( 'execution_unknown' => $lost, 'executed' => new WP_REST_Respons
 	}
 }
 echo "Late receipt projection: ok\n";
+
+$approved = array( 'status' => 'approved', 'proposal_id' => 'p1', 'ability_id' => $ability );
+$pending  = $approved + array( 'recorded' => false, 'observation' => 'awaiting_receipt' );
+foreach ( array( null, array( 'recorded' => true, 'status' => '', 'ability_id' => '' ), $success ) as $cached ) {
+	$stored[ $records->record_key( 'p1' ) ]['core_execution_record'] = $cached;
+	$calls = array();
+	$responses = array( new WP_REST_Response( $pending ) );
+	$result = $detail->invoke( $controller, 'p1', $approved, null );
+	if ( array( 'GET' ) !== $calls || 'execution_unknown' !== $result['effective_status'] || $result['executable'] || false !== $result['execution_record']['core_execution_record']['recorded'] ) {
+		throw new RuntimeException( 'Invalid cached receipt promoted to confirmed.' );
+	}
+}
+$calls = array();
+$result = $detail->invoke( $controller, 'p1', $success, null );
+if ( $calls || 'executed' !== $result['effective_status'] ) {
+	throw new RuntimeException( 'Consistent receipt caused a redundant query.' );
+}
