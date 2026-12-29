@@ -3,11 +3,19 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "09:00"
       timezone: Asia/Shanghai
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
+    ignore:
+      # Skip routine bumps of the disabled reviewer, not security updates.
+      - dependency-name: alibaba/open-code-review
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+    groups:
+      monthly-github-actions:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     labels:
       - dependencies
       - github-actions
@@ -15,11 +23,15 @@ updates:
   - package-ecosystem: composer
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "09:30"
       timezone: Asia/Shanghai
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
+    groups:
+      monthly-composer:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     labels:
       - dependencies
       - composer
@@ -27,11 +39,15 @@ updates:
   - package-ecosystem: npm
     directory: /packages/adapter-cli
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "10:00"
       timezone: Asia/Shanghai
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
+    groups:
+      monthly-npm:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     labels:
       - dependencies
       - npm
